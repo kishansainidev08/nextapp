@@ -1,69 +1,214 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+
+type Task = {
+  id: number;
+  title: string;
+  category: string;
+  done: boolean;
+};
+
+type Filter = "all" | "open" | "done";
+
+const starterTasks: Task[] = [
+  { id: 1, title: "Review the project brief", category: "FOCUS", done: true },
+  { id: 2, title: "Send the updated timeline", category: "WORK", done: false },
+  { id: 3, title: "Take a proper lunch break", category: "PERSONAL", done: false },
+  { id: 4, title: "Tidy up the workspace", category: "HOME", done: false },
+];
+
+const filters: { id: Filter; label: string }[] = [
+  { id: "all", label: "All tasks" },
+  { id: "open", label: "To do" },
+  { id: "done", label: "Completed" },
+];
 
 export default function Home() {
+  const [tasks, setTasks] = useState(starterTasks);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [newTask, setNewTask] = useState("");
+  const [ready, setReady] = useState(false);
+  const [today, setToday] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const savedTasks = window.localStorage.getItem("daymark-tasks");
+      if (savedTasks) {
+        try {
+          setTasks(JSON.parse(savedTasks) as Task[]);
+        } catch {
+          window.localStorage.removeItem("daymark-tasks");
+        }
+      }
+      setToday(
+        new Intl.DateTimeFormat("en", {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+        }).format(new Date()),
+      );
+      setReady(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (ready) {
+      window.localStorage.setItem("daymark-tasks", JSON.stringify(tasks));
+    }
+  }, [ready, tasks]);
+
+  const completeCount = tasks.filter((task) => task.done).length;
+  const visibleTasks = tasks.filter((task) => {
+    if (filter === "open") return !task.done;
+    if (filter === "done") return task.done;
+    return true;
+  });
+
+  function addTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = newTask.trim();
+    if (!title) return;
+    setTasks((current) => [
+      ...current,
+      { id: Date.now(), title, category: "NEW", done: false },
+    ]);
+    setNewTask("");
+  }
+
+  function toggleTask(id: number) {
+    setTasks((current) =>
+      current.map((task) =>
+        task.id === id ? { ...task, done: !task.done } : task,
+      ),
+    );
+  }
+
+  function deleteTask(id: number) {
+    setTasks((current) => current.filter((task) => task.id !== id));
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <main className="app-shell">
+      <aside className="sidebar">
+        <a className="brand" href="#today" aria-label="Daymark home">
+          <span className="brand-mark" aria-hidden="true">d.</span>
+          <span>daymark</span>
+        </a>
+
+        <div className="sidebar-caption">YOUR SPACE</div>
+        <nav className="filter-nav" aria-label="Task filters">
+          {filters.map((item) => (
+            <button
+              className={`nav-item ${filter === item.id ? "active" : ""}`}
+              key={item.id}
+              onClick={() => setFilter(item.id)}
+              type="button"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              <span className={`nav-dot ${item.id}`} aria-hidden="true" />
+              {item.label}
+              <span className="nav-count">
+                {item.id === "all"
+                  ? tasks.length
+                  : item.id === "open"
+                    ? tasks.length - completeCount
+                    : completeCount}
+              </span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-note">
+          <span className="note-spark" aria-hidden="true">✳</span>
+          <p>A little progress<br />is still progress.</p>
+          <span className="note-byline">A NOTE TO YOURSELF</span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="sidebar-footer"><span className="status-dot" /> YOUR DAY, YOUR PACE</div>
+      </aside>
+
+      <section className="workspace" id="today">
+        <header className="topbar">
+          <span className="breadcrumb">MY SPACE <span>/</span> TODAY</span>
+          <span className="date-label">{today || "YOUR DAILY PLAN"}</span>
+        </header>
+
+        <div className="content">
+          <section className="welcome-row">
+            <div>
+              <p className="eyebrow">A FRESH PAGE</p>
+              <h1>Make today<br className="mobile-break" /> <em>count.</em></h1>
+              <p className="welcome-copy">A clear mind starts with one small next step.</p>
+            </div>
+            <div className="progress-block" aria-label={`${completeCount} of ${tasks.length} tasks complete`}>
+              <div className="progress-ring" style={{ "--progress": `${tasks.length ? (completeCount / tasks.length) * 100 : 0}%` } as React.CSSProperties}>
+                <span>{tasks.length ? Math.round((completeCount / tasks.length) * 100) : 0}<small>%</small></span>
+              </div>
+              <span className="progress-label">DAY IN MOTION</span>
+            </div>
+          </section>
+
+          <section className="task-section" aria-labelledby="tasks-heading">
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">YOUR SHORTLIST</span>
+                <h2 id="tasks-heading">{filter === "done" ? "Wrapped up" : filter === "open" ? "Still to do" : "The day ahead"}</h2>
+              </div>
+              <span className="task-total">{visibleTasks.length} {visibleTasks.length === 1 ? "TASK" : "TASKS"}</span>
+            </div>
+
+            <form className="add-task-form" onSubmit={addTask}>
+              <span className="add-mark" aria-hidden="true">+</span>
+              <input
+                aria-label="New task"
+                onChange={(event) => setNewTask(event.target.value)}
+                placeholder="Add a task to your day..."
+                value={newTask}
+              />
+              <button type="submit" disabled={!newTask.trim()}>Add task <span aria-hidden="true">↗</span></button>
+            </form>
+
+            <div className="task-list">
+              {visibleTasks.map((task, index) => (
+                <article className={`task-row ${task.done ? "is-done" : ""}`} key={task.id}>
+                  <button
+                    aria-label={task.done ? `Mark ${task.title} as not done` : `Complete ${task.title}`}
+                    aria-pressed={task.done}
+                    className="check-button"
+                    onClick={() => toggleTask(task.id)}
+                    type="button"
+                  >
+                    {task.done && <span aria-hidden="true">✓</span>}
+                  </button>
+                  <span className="task-index">0{index + 1}</span>
+                  <span className="task-title">{task.title}</span>
+                  <span className={`task-category category-${task.category.toLowerCase()}`}>{task.category}</span>
+                  <button
+                    aria-label={`Delete ${task.title}`}
+                    className="delete-button"
+                    onClick={() => deleteTask(task.id)}
+                    type="button"
+                  >
+                    ×
+                  </button>
+                </article>
+              ))}
+              {visibleTasks.length === 0 && (
+                <div className="empty-state">
+                  <span aria-hidden="true">✳</span>
+                  <p>{filter === "done" ? "Nothing checked off just yet." : "You’re all caught up. Enjoy the breathing room."}</p>
+                </div>
+              )}
+            </div>
+            <p className="list-footnote">CHECK THINGS OFF AS YOU GO <span>·</span> YOU’VE GOT THIS</p>
+          </section>
+
+          <footer className="page-footer">
+            <span>MAKE SPACE FOR WHAT MATTERS.</span>
+            <span className="footer-sun" aria-hidden="true">☼</span>
+          </footer>
         </div>
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }
