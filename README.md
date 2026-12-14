@@ -8,7 +8,7 @@
 
 - `next.config.ts` uses `output: "export"` for static output.
 - `basePath: "/nextapp"` matches the GitHub Pages project URL.
-- Run `npm run export` to build and rename the generated `out/` directory to `docs/`.
+- Run `npm run export` to cleanly rebuild, rename `out/` to `docs/`, and create `docs/.nojekyll`.
 - Deploy the contents of `docs/` with GitHub Pages.
 - In GitHub, choose **Settings > Pages**, set **Source** to **Deploy from a branch**, select the branch containing `docs/`, and set the folder to `/docs`.
 - Keep the repository name `nextapp`; if renamed, update `basePath` to match.
@@ -18,7 +18,7 @@
 ```bash
 npm run dev     # Start the local development server
 npm run build   # Create a static export in out/
-npm run export  # Build and move out/ to docs/
+npm run export  # Clean, build, and prepare docs/ for GitHub Pages
 npm run lint    # Run ESLint
 ```
 
